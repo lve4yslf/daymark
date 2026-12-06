@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Daymark · YouTube Music Bridge",
+  "version": "1.0.0",
+  "description": "Reads the current YouTube Music player metadata locally and shares it with your Daymark dashboard.",
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://music.youtube.com/*",
+    "http://127.0.0.1:5173/*",
+    "http://localhost:5173/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["ytm-content.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "http://127.0.0.1:5173/*",
+        "http://localhost:5173/*"
+      ],
+      "js": ["daymark-bridge.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
