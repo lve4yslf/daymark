@@ -11,6 +11,7 @@ Daymark is a local-first personal dashboard built with React, TypeScript and Vit
 - Phase 05 refinement: YouTube Music Now Playing on Home through a small, local-only Chromium browser extension.
 - LIQUID / STILL: Hybrid editorial redesign with a three-colour palette, a quieter navigation rail, and a real-metadata-first listening surface.
 - Editorial pass 02: Minimal Home with live date/time, exam countdown, RSS briefing based on selected topics, and a glass-liquid Now Playing surface. News, Graduation and Timekeeper layouts are also refined without changing their local data keys or core workflows.
+- Timekeeper Focus Mode: Native fullscreen timer view with compact live clock, YouTube Music Now Playing and Graduation countdown tabs; supports stopwatch, countdown presets/custom duration, laps, pause/resume and session saving.
 
 ## Run Daymark
 
@@ -81,3 +82,10 @@ npm run build
 ```
 
 The ZIP contains the cumulative project for Phases 01–05.
+
+## Timekeeper Focus Mode
+
+- Use the **Focus Mode** button in Timekeeper to open a distraction-reduced fullscreen timer. Press **Esc** or use the exit control to return.
+- The compact context strip shows the current local time, detected YouTube Music track/status and the configured Graduation exam countdown. The Music and Exam items open their respective Daymark modules.
+- Stopwatch and countdown controls remain available in Focus Mode, including pause/resume, finish/save, reset, lap recording, preset durations and custom countdown duration.
+- Focus Mode reads the existing Graduation and YouTube Music state; it does not introduce new storage keys or duplicate user data.

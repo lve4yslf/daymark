@@ -1,12 +1,19 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { createPortal } from 'react-dom'
 import {
   AlarmClock,
+  CalendarDays,
   CheckCircle2,
   CirclePause,
   Clock3,
+  ExternalLink,
   Flag,
+  GraduationCap,
   History,
+  Maximize2,
+  Minimize2,
+  Music2,
   Pause,
   Play,
   RotateCcw,
@@ -15,6 +22,7 @@ import {
   TrendingUp,
 } from 'lucide-react'
 import { formatCompactDuration, formatDuration, type SessionRecord, type TimekeeperApi } from './timekeeper'
+import type { YouTubeMusicBridge } from './youtubeMusic'
 
 type HistoryFilter = 'all' | 'stopwatch' | 'countdown'
 
@@ -24,11 +32,54 @@ function formatSessionDate(timestamp: number) {
   return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(timestamp)
 }
 
-function TimekeeperPage({ api }: { api: TimekeeperApi }) {
+type FocusExam = { examDate: string; daysRemaining: number | null }
+type TimekeeperPageProps = {
+  api: TimekeeperApi
+  now: Date
+  youtubeMusic: YouTubeMusicBridge
+  onNavigate: (section: 'graduation' | 'music') => void
+}
+
+function readFocusExam(): FocusExam {
+  try {
+    const data = JSON.parse(localStorage.getItem('daymark.graduation.v1') || '{}') as { examDate?: unknown }
+    const examDate = typeof data.examDate === 'string' ? data.examDate : ''
+    if (!examDate) return { examDate: '', daysRemaining: null }
+    const target = new Date(`${examDate}T00:00:00`)
+    if (Number.isNaN(target.getTime())) return { examDate: '', daysRemaining: null }
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    return { examDate, daysRemaining: Math.ceil((target.getTime() - today.getTime()) / 86_400_000) }
+  } catch {
+    return { examDate: '', daysRemaining: null }
+  }
+}
+
+function TimekeeperPage({ api, now, youtubeMusic, onNavigate }: TimekeeperPageProps) {
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>('all')
+  const [focusMode, setFocusMode] = useState(false)
+  const [exam, setExam] = useState<FocusExam>(readFocusExam)
   const countdownMinutes = Math.round(api.draft.countdownDurationMs / 60000)
   const [customMinutes, setCustomMinutes] = useState(String(countdownMinutes))
   useEffect(() => setCustomMinutes(String(countdownMinutes)), [countdownMinutes])
+  useEffect(() => {
+    const syncExam = () => setExam(readFocusExam())
+    const interval = window.setInterval(syncExam, 60_000)
+    window.addEventListener('storage', syncExam)
+    return () => { window.clearInterval(interval); window.removeEventListener('storage', syncExam) }
+  }, [])
+  useEffect(() => {
+    const syncFullscreen = () => setFocusMode(Boolean(document.fullscreenElement))
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.fullscreenElement) setFocusMode(false)
+    }
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    window.addEventListener('keydown', handleEscape)
+    return () => {
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+      window.removeEventListener('keydown', handleEscape)
+    }
+  }, [])
   const progress = api.draft.mode === 'countdown'
     ? Math.min(100, Math.max(0, (api.currentDurationMs / api.draft.countdownDurationMs) * 100))
     : 12
@@ -44,6 +95,58 @@ function TimekeeperPage({ api }: { api: TimekeeperApi }) {
     }
   }
 
+  const enterFocusMode = async () => {
+    setFocusMode(true)
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' })
+    } catch {
+      // Keep a CSS full-window fallback when the browser blocks native fullscreen.
+    }
+  }
+
+  const exitFocusMode = async () => {
+    setFocusMode(false)
+    if (document.fullscreenElement && document.exitFullscreen) {
+      try { await document.exitFullscreen() } catch { /* The visual focus mode is already closed. */ }
+    }
+  }
+
+  const navigateFromFocus = async (section: 'graduation' | 'music') => {
+    await exitFocusMode()
+    onNavigate(section)
+  }
+
+  const currentClock = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(now)
+  const currentDate = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: 'long' }).format(now)
+  const examLabel = exam.daysRemaining === null
+    ? 'Chưa thiết lập'
+    : exam.daysRemaining < 0
+      ? 'Đã qua kỳ thi'
+      : exam.daysRemaining === 0
+        ? 'Hôm nay'
+        : `${exam.daysRemaining} ngày nữa`
+  const track = youtubeMusic.track
+  const trackFresh = Boolean(track && youtubeMusic.fresh)
+  const trackStatus = trackFresh && track?.state === 'playing' ? 'ĐANG PHÁT' : trackFresh && track?.state === 'paused' ? 'TẠM DỪNG' : track ? 'GẦN ĐÂY' : 'CHƯA CÓ NHẠC'
+
+  const timerControls = (compact = false) => (
+    <div className={`timer-controls${compact ? ' focus-timer-controls' : ''}`}>
+      {api.draft.status === 'running' ? (
+        <button className="timer-primary-control" onClick={api.pause}><Pause size={17} fill="currentColor" /> Tạm dừng</button>
+      ) : (
+        <button className="timer-primary-control" onClick={api.start}><Play size={17} fill="currentColor" /> {api.draft.status === 'paused' ? 'Tiếp tục' : 'Bắt đầu'}</button>
+      )}
+      {api.draft.mode === 'stopwatch' && api.draft.status === 'running' && (
+        <button className="timer-secondary-control" onClick={api.addLap}><Flag size={16} /> Vòng</button>
+      )}
+      {(api.draft.status === 'running' || api.draft.status === 'paused') && (
+        <button className="timer-secondary-control" onClick={api.stop}><CheckCircle2 size={16} /> Kết thúc</button>
+      )}
+      <button className="timer-reset-control" onClick={api.reset} disabled={api.draft.status === 'idle'} aria-label="Đặt lại đồng hồ" title="Đặt lại"><RotateCcw size={16} /></button>
+    </div>
+  )
+
   return (
     <div className="timekeeper-page">
       <section className="timekeeper-heading">
@@ -52,7 +155,10 @@ function TimekeeperPage({ api }: { api: TimekeeperApi }) {
           <h1>Give your time <em>a shape.</em></h1>
           <p>Measure a moment, keep a record, and see how your time adds up.</p>
         </div>
-        <div className="timekeeper-heading-mark"><Timer size={34} strokeWidth={1.1} /></div>
+        <div className="timekeeper-heading-actions">
+          <button className="timekeeper-focus-launch" onClick={() => void enterFocusMode()}><Maximize2 size={16} /> <span>Focus Mode</span></button>
+          <div className="timekeeper-heading-mark"><Timer size={34} strokeWidth={1.1} /></div>
+        </div>
       </section>
 
       <section className="timekeeper-stats" aria-label="Thống kê thời gian">
@@ -121,20 +227,7 @@ function TimekeeperPage({ api }: { api: TimekeeperApi }) {
             </div>
           )}
 
-          <div className="timer-controls">
-            {api.draft.status === 'running' ? (
-              <button className="timer-primary-control" onClick={api.pause}><Pause size={17} fill="currentColor" /> Tạm dừng</button>
-            ) : (
-              <button className="timer-primary-control" onClick={api.start}><Play size={17} fill="currentColor" /> {api.draft.status === 'paused' ? 'Tiếp tục' : 'Bắt đầu'}</button>
-            )}
-            {api.draft.mode === 'stopwatch' && api.draft.status === 'running' && (
-              <button className="timer-secondary-control" onClick={api.addLap}><Flag size={16} /> Vòng</button>
-            )}
-            {(api.draft.status === 'running' || api.draft.status === 'paused') && (
-              <button className="timer-secondary-control" onClick={api.stop}><CheckCircle2 size={16} /> Kết thúc</button>
-            )}
-            <button className="timer-reset-control" onClick={api.reset} disabled={api.draft.status === 'idle'} aria-label="Đặt lại đồng hồ" title="Đặt lại"><RotateCcw size={16} /></button>
-          </div>
+          {timerControls()}
 
           <div className="timer-console-foot"><span><span className="tiny-dot" /> TỰ ĐỘNG LƯU TRÊN THIẾT BỊ</span><span>{api.draft.mode === 'stopwatch' ? 'STOPWATCH' : 'COUNTDOWN'}</span></div>
 
@@ -187,6 +280,55 @@ function TimekeeperPage({ api }: { api: TimekeeperApi }) {
         )}
         <div className="history-foot"><span>{api.sessions.length} phiên đã lưu</span><span>LOCAL HISTORY · THIS DEVICE ONLY</span></div>
       </section>
+
+      {focusMode && createPortal(
+        <div className="timekeeper-focus-overlay" role="dialog" aria-modal="true" aria-label="Timekeeper Focus Mode">
+          <div className="focus-overlay-grain" />
+          <header className="focus-overlay-header">
+            <div className="focus-overlay-brand"><span className="focus-brand-mark"><Timer size={17} /></span><div><strong>daymark<span>.</span></strong><small>FOCUS MODE</small></div></div>
+            <div className="focus-overlay-header-right"><span className={`focus-session-state ${api.draft.status}`}><i />{api.draft.status === 'running' ? 'ĐANG TẬP TRUNG' : api.draft.status === 'paused' ? 'ĐANG TẠM DỪNG' : 'SẴN SÀNG'}</span><button className="focus-exit-button" onClick={() => void exitFocusMode()}><Minimize2 size={15} /> Thoát toàn màn hình <kbd>Esc</kbd></button></div>
+          </header>
+
+          <nav className="focus-context-tabs" aria-label="Thông tin nhanh">
+            <div className="focus-context-item focus-context-clock">
+              <span className="focus-context-icon"><Clock3 size={16} /></span>
+              <span className="focus-context-copy"><small>GIỜ HIỆN TẠI</small><strong>{currentClock}</strong><em>{currentDate}</em></span>
+            </div>
+            <button className="focus-context-item focus-context-music" onClick={() => void navigateFromFocus('music')} title="Mở Music">
+              <span className="focus-context-art">{track?.imageUrl ? <img src={track.imageUrl} alt="" /> : <Music2 size={18} />}</span>
+              <span className="focus-context-copy"><small><i className={trackFresh && track?.state === 'playing' ? 'is-live' : ''} /> {trackStatus} · MUSIC</small><strong>{track?.title || 'Mở không gian âm nhạc'}</strong><em>{track?.artist || 'YouTube Music Bridge'}</em></span>
+              <ExternalLink size={14} className="focus-context-arrow" />
+            </button>
+            <button className="focus-context-item focus-context-exam" onClick={() => void navigateFromFocus('graduation')} title="Mở Graduation">
+              <span className="focus-context-icon"><GraduationCap size={17} /></span>
+              <span className="focus-context-copy"><small>EXAM COUNTDOWN</small><strong>{examLabel}</strong><em>{exam.examDate ? new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(`${exam.examDate}T00:00:00`)) : 'Thiết lập ngày thi'}</em></span>
+              <CalendarDays size={14} className="focus-context-arrow" />
+            </button>
+          </nav>
+
+          <main className="focus-overlay-main">
+            <div className="focus-console-kicker"><span className="eyebrow-line" /> ONE THING AT A TIME</div>
+            <input className="focus-session-title" aria-label="Tên phiên tập trung" value={api.draft.title} onChange={(event) => api.setTitle(event.target.value)} maxLength={70} placeholder="Bạn đang tập trung vào điều gì?" />
+            <div className="focus-mode-switch" role="group" aria-label="Chế độ đồng hồ">
+              <button className={api.draft.mode === 'stopwatch' ? 'selected' : ''} onClick={() => api.setMode('stopwatch')} disabled={api.draft.status !== 'idle'}><Timer size={15} /> Bấm giờ</button>
+              <button className={api.draft.mode === 'countdown' ? 'selected' : ''} onClick={() => api.setMode('countdown')} disabled={api.draft.status !== 'idle'}><AlarmClock size={15} /> Đếm ngược</button>
+            </div>
+            <div className={`focus-timer-readout${api.draft.mode === 'stopwatch' ? ' is-stopwatch' : ''}`} style={{ '--focus-progress': `${progress}%` } as CSSProperties}>
+              <div className="focus-timer-readout-inner"><span>{api.draft.mode === 'stopwatch' ? 'ELAPSED TIME' : 'TIME REMAINING'}</span><strong>{formatDuration(api.draft.mode === 'stopwatch' ? api.elapsedMs : api.remainingMs)}</strong><small>{api.draft.mode === 'stopwatch' ? 'Thời gian của bạn, theo từng giây.' : `${countdownMinutes} phút · một khoảng tập trung`}</small></div>
+            </div>
+            {api.draft.mode === 'countdown' && (
+              <div className="focus-countdown-settings">
+                <div className="focus-countdown-presets">{presets.map((minutes) => <button key={minutes} className={countdownMinutes === minutes ? 'active' : ''} disabled={api.draft.status !== 'idle'} onClick={() => api.setCountdownMinutes(minutes)}>{minutes}m</button>)}</div>
+                <label className="focus-custom-duration"><span>TUỲ CHỈNH</span><input type="number" min={1} max={720} step={1} value={customMinutes} disabled={api.draft.status !== 'idle'} onChange={(event) => setCustomMinutes(event.target.value)} onBlur={() => changeCustomMinutes(customMinutes)} onKeyDown={(event) => { if (event.key === 'Enter') changeCustomMinutes(customMinutes) }} aria-label="Số phút đếm ngược"/><span>phút</span></label>
+              </div>
+            )}
+            {timerControls(true)}
+            <div className="focus-overlay-note"><span><i /> LƯU TỰ ĐỘNG TRÊN THIẾT BỊ</span>{api.draft.mode === 'stopwatch' && api.draft.laps.length > 0 && <span>{api.draft.laps.length} vòng · vòng mới nhất {formatDuration(api.draft.laps[api.draft.laps.length - 1].durationMs)}</span>}</div>
+          </main>
+          <footer className="focus-overlay-footer"><span>DAYMARK <i>✳</i> LIQUID / STILL</span><span>GIỮ NHỊP CỦA RIÊNG BẠN</span></footer>
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }

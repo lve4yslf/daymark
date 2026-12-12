@@ -160,7 +160,7 @@ function App() {
               {activeSection === 'overview' ? (
                 <Overview now={now} onNavigate={navigate} youtubeMusic={youtubeMusic} />
               ) : activeSection === 'timekeeper' ? (
-                <TimekeeperPage api={timekeeper} />
+                <TimekeeperPage api={timekeeper} now={now} youtubeMusic={youtubeMusic} onNavigate={navigate} />
               ) : activeSection === 'graduation' ? (
                 <GraduationPage />
               ) : activeSection === 'news' ? (
