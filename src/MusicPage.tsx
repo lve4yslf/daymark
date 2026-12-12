@@ -12,7 +12,6 @@ import {
   Plus,
   Radio,
   RefreshCw,
-  Sparkles,
   Trash2,
   Youtube,
 } from 'lucide-react'
@@ -120,6 +119,11 @@ function displayProvider(provider: Provider) {
   return provider === 'YouTube Music' ? 'YOUTUBE MUSIC' : provider.toUpperCase()
 }
 
+function formatTrackTime(milliseconds: number) {
+  const seconds = Math.max(0, Math.floor(milliseconds / 1000))
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
 function MusicPage({ youtubeMusic }: { youtubeMusic: YouTubeMusicBridge }) {
   const [storage, setStorage] = useState<MusicStorage>(loadStorage)
   const [urlInput, setUrlInput] = useState('')
@@ -175,106 +179,146 @@ function MusicPage({ youtubeMusic }: { youtubeMusic: YouTubeMusicBridge }) {
     setSavedMessage('Đã xóa liên kết khỏi thư viện.')
   }
 
-  return <div className="music-page">
-    <header className="music-heading">
+  const detectedTrack = youtubeMusic.track
+  const detectedPlaying = Boolean(detectedTrack && youtubeMusic.fresh && detectedTrack.state === 'playing')
+  const detectedProgress = detectedTrack && detectedTrack.durationMs > 0
+    ? Math.min(100, (detectedTrack.progressMs / detectedTrack.durationMs) * 100)
+    : 0
+
+  return <div className="music-page music-editorial-page">
+    <header className="music-editorial-heading">
       <div>
-        <div className="eyebrow"><span className="eyebrow-line" /> THE LISTENING ROOM</div>
-        <h1>Let the day find<br /><em>its rhythm.</em></h1>
-        <p>YouTube Music được ưu tiên cho Now Playing tự động trên Home. Bạn vẫn có thể mở những nền tảng khác, lưu liên kết và nghe ngay trong Daymark khi nền tảng hỗ trợ nhúng.</p>
+        <div className="eyebrow"><span className="eyebrow-line" /> LISTENING ROOM / NO. 04</div>
+        <h1>Stay with<br /><em>the sound.</em></h1>
+        <p>A quiet place for whatever is playing. YouTube Music comes first; your other listening places stay close by.</p>
       </div>
-      <div className="music-heading-art" aria-hidden="true"><div className="music-heading-disc"><span /></div><div className="music-heading-orbit orbit-a"/><div className="music-heading-orbit orbit-b"/><AudioLines size={20}/></div>
+      <div className="music-editorial-meta">
+        <span>PERSONAL AUDIO SPACE</span>
+        <strong>01 — 04</strong>
+      </div>
     </header>
 
-
-    <section className="ytm-connect-panel glass-surface">
-      <div className="ytm-connect-copy">
-        <span className="eyebrow">AUTOMATIC NOW PLAYING · YOUTUBE MUSIC</span>
-        <h2>Your music, already in motion.</h2>
-        <p>Daymark tự nhận tên bài, nghệ sĩ, ảnh bìa và tiến độ từ tab YouTube Music đang mở. Tiện ích hoạt động trên cả tên miền Vercel và localhost; không cần dán link hay đăng nhập thêm. Dữ liệu chỉ đi qua tiện ích trong cùng hồ sơ trình duyệt và được lưu cục bộ.</p>
-        <div className="ytm-privacy-note"><span className="tiny-dot" /> {youtubeMusic.available ? 'DAYMARK BRIDGE DETECTED · LOCAL CONNECTION' : 'CHƯA PHÁT HIỆN DAYMARK BRIDGE'}</div>
-        {youtubeMusic.track && <span className="ytm-connect-message">{youtubeMusic.track.title} · {youtubeMusic.track.artist}</span>}
+    <section className="music-now-stage" aria-label="YouTube Music currently playing">
+      <div className="music-stage-art-wrap">
+        {detectedTrack?.imageUrl ? (
+          <img className="music-stage-art" src={detectedTrack.imageUrl} alt={`${detectedTrack.title} cover art`} />
+        ) : (
+          <div className="music-stage-art music-stage-art-empty"><Headphones size={30} strokeWidth={1.25} /><span>NO COVER<br />AVAILABLE</span></div>
+        )}
+        <span className="music-stage-art-index">AUDIO / 01</span>
       </div>
-      <div className="ytm-connect-action">
-        {youtubeMusic.available ? <>
-          <span className="ytm-connected-label"><Check size={15}/> BRIDGE CONNECTED</span>
-          <span className="ytm-connect-state">{youtubeMusic.track ? (youtubeMusic.fresh ? (youtubeMusic.track.state === 'playing' ? 'PLAYING NOW' : 'PLAYER DETECTED') : 'LAST DETECTED TRACK') : 'OPEN YOUTUBE MUSIC TO START'}</span>
-          <div className="ytm-connect-buttons">
-            <button className="quiet-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading}><RefreshCw size={14} className={youtubeMusic.loading ? 'is-spinning' : ''}/> Refresh</button>
-            <a className="primary-button" href="https://music.youtube.com/" target="_blank" rel="noreferrer">Open YouTube Music <ArrowUpRight size={15}/></a>
+      <div className="music-stage-copy">
+        <div className="music-stage-topline">
+          <span>NOW PLAYING · YOUTUBE MUSIC</span>
+          <span className={`music-stage-state ${detectedPlaying ? 'is-playing' : ''}`}><i />{detectedTrack ? (detectedPlaying ? 'LIVE' : detectedTrack.state === 'paused' ? 'PAUSED' : 'DETECTED') : youtubeMusic.available ? 'BRIDGE READY' : 'WAITING FOR BRIDGE'}</span>
+        </div>
+        {detectedTrack ? <>
+          <div className="music-stage-track-copy">
+            <span>{detectedTrack.album || 'CURRENT LISTEN'}</span>
+            <h2>{detectedTrack.title}</h2>
+            <p>{detectedTrack.artist}</p>
+          </div>
+          <div className="music-stage-timeline">
+            <div className="music-stage-progress"><span style={{ width: `${detectedProgress}%` }} /></div>
+            <div><span>{formatTrackTime(detectedTrack.progressMs)}</span><span>{formatTrackTime(detectedTrack.durationMs)}</span></div>
+          </div>
+          <div className="music-stage-actions">
+            <button className="music-stage-refresh" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading}><RefreshCw size={14} className={youtubeMusic.loading ? 'is-spinning' : ''} /> Refresh status</button>
+            <a href={detectedTrack.songUrl || 'https://music.youtube.com/'} target="_blank" rel="noreferrer">OPEN IN YOUTUBE MUSIC <ArrowUpRight size={14}/></a>
           </div>
         </> : <>
-          <span className="ytm-connect-state">ONE-TIME BROWSER SETUP</span>
-          <ol className="ytm-setup-steps">
-            <li>Giải nén project Daymark và mở <code>chrome://extensions</code>.</li>
-            <li>Bật Developer mode → chọn Load unpacked → chọn thư mục <code>daymark-ytmusic-bridge</code>.</li>
-            <li>Trong Details → Site access, cho phép <code>daymark-love-7ad9.vercel.app</code> và <code>music.youtube.com</code>.</li>
-            <li>Nếu đã cài bản cũ, nhấn Reload trên thẻ extension; sau đó tải lại Daymark.</li>
-            <li>Mở <code>music.youtube.com</code>, phát nhạc trong cùng Chrome profile rồi quay lại Home.</li>
-          </ol>
-          <a className="quiet-button ytm-open-music" href="https://music.youtube.com/" target="_blank" rel="noreferrer">Open YouTube Music <ArrowUpRight size={14}/></a>
+          <div className="music-stage-empty-copy">
+            <h2>{youtubeMusic.available ? 'Ready when you are.' : 'Let something play.'}</h2>
+            <p>{youtubeMusic.available ? 'Open YouTube Music in another tab. The current song and artwork will arrive here automatically.' : 'Install the Daymark browser bridge once. Your active song will appear here without adding a link.'}</p>
+          </div>
+          <div className="music-stage-actions">
+            {youtubeMusic.available ? <button className="music-stage-refresh" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading}><RefreshCw size={14} className={youtubeMusic.loading ? 'is-spinning' : ''} /> Check again</button> : <a href="https://music.youtube.com/" target="_blank" rel="noreferrer">OPEN YOUTUBE MUSIC <ArrowUpRight size={14}/></a>}
+          </div>
         </>}
+        <div className="music-stage-foot"><span><i /> LOCAL BROWSER SYNC</span><span>METADATA ONLY · NO AUDIO CONTROL</span></div>
       </div>
     </section>
 
-    <section className="music-platform-section">
-      <div className="music-section-heading"><div><span className="eyebrow">YOUR LISTENING DESTINATIONS</span><h2>Choose where to listen.</h2></div><span className="music-count">04 PLATFORMS</span></div>
-      <div className="music-platform-grid">
-        {platforms.map(platform => {
+    <section className="music-bridge-line">
+      <div className="music-bridge-status">
+        <span className={`music-bridge-dot ${youtubeMusic.available ? 'is-connected' : ''}`} />
+        <div><strong>{youtubeMusic.available ? 'Daymark bridge connected' : 'Connect your listening tab'}</strong><small>{youtubeMusic.available ? 'This browser can receive YouTube Music metadata.' : 'One-time setup · Chrome extension · local only'}</small></div>
+      </div>
+      <div className="music-bridge-actions">
+        <button onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading}><RefreshCw size={13} className={youtubeMusic.loading ? 'is-spinning' : ''}/> Refresh</button>
+        <a href="https://music.youtube.com/" target="_blank" rel="noreferrer">YouTube Music <ExternalLink size={13}/></a>
+      </div>
+      <details className="music-setup-details">
+        <summary>{youtubeMusic.available ? 'Setup details' : 'How to connect'}</summary>
+        <ol>
+          <li>Extract Daymark and open <code>chrome://extensions</code>.</li>
+          <li>Enable Developer mode, then choose <strong>Load unpacked</strong>.</li>
+          <li>Select the <code>daymark-ytmusic-bridge</code> folder inside this project.</li>
+          <li>Allow the extension on your Daymark domain and on <code>music.youtube.com</code>.</li>
+          <li>Refresh both tabs and start a song in YouTube Music.</li>
+        </ol>
+      </details>
+    </section>
+
+    {current && <section className="music-manual-preview">
+      <div className="music-manual-preview-heading"><div><span>OPTIONAL EMBED PLAYER</span><h2>{current.title}</h2></div><button className={`music-save-current ${currentSaved ? 'is-saved' : ''}`} onClick={saveCurrent} disabled={currentSaved} title={currentSaved ? 'Saved' : 'Save link'} aria-label={currentSaved ? 'Saved link' : 'Save link'}>{currentSaved ? <BookmarkCheck size={16}/> : <Bookmark size={16}/>}</button></div>
+      <div className={`music-embed-wrap ${current.provider === 'Spotify' && current.compact ? 'spotify-compact' : ''} ${current.provider === 'SoundCloud' ? 'soundcloud-embed' : ''}`}>
+        <iframe key={current.embedUrl} src={current.embedUrl} title={`${current.provider} player: ${current.title}`} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+      </div>
+      <div className="music-player-foot"><span><span className="tiny-dot"/> Playback controls come from the original platform</span><a href={current.url} target="_blank" rel="noreferrer">Open source <ExternalLink size={13}/></a></div>
+      {savedMessage && <p className="music-feedback"><Check size={14}/>{savedMessage}</p>}
+    </section>}
+
+    <section className="music-places-section">
+      <div className="music-editorial-section-heading"><div><span className="eyebrow">THE OTHER ROOMS</span><h2>Where else to listen.</h2></div><span>02 / PLACES</span></div>
+      <div className="music-place-list">
+        {platforms.map((platform, index) => {
           const Icon = platform.icon
-          return <a className={`music-platform-card glass-surface ${platform.className}`} href={platform.url} target="_blank" rel="noreferrer" key={platform.name}>
-            <span className="music-platform-icon"><Icon size={20}/></span>
-            <span className="music-platform-copy"><strong>{platform.name}</strong><small>{platform.description}</small></span>
-            <ArrowUpRight size={16} className="music-platform-arrow"/>
+          return <a className={`music-place-row ${platform.className}`} href={platform.url} target="_blank" rel="noreferrer" key={platform.name}>
+            <span className="music-place-index">0{index + 1}</span>
+            <span className="music-place-icon"><Icon size={17}/></span>
+            <span className="music-place-copy"><strong>{platform.name}</strong><small>{platform.description}</small></span>
+            {platform.name === 'YouTube Music' && <span className="music-place-primary">PRIMARY</span>}
+            <ArrowUpRight size={15}/>
           </a>
         })}
       </div>
     </section>
 
-    <div className="music-workspace-grid">
-      <section className="music-player-panel glass-surface">
-        <div className="music-panel-top"><div><span className="eyebrow">NOW IN YOUR SPACE</span><h2>Listening desk.</h2></div><span className="music-live-tag"><i/> EMBED PLAYER</span></div>
-        {current ? <>
-          <div className="music-current-meta"><div className="music-current-art"><AudioLines size={23}/></div><div className="music-current-copy"><span>{displayProvider(current.provider)}</span><strong>{current.title}</strong><small>{current.url}</small></div><button className={`music-save-current ${currentSaved ? 'is-saved' : ''}`} onClick={saveCurrent} disabled={currentSaved} title={currentSaved ? 'Đã lưu' : 'Lưu liên kết'} aria-label={currentSaved ? 'Đã lưu liên kết' : 'Lưu liên kết'}>{currentSaved ? <BookmarkCheck size={17}/> : <Bookmark size={17}/>}</button></div>
-          <div className={`music-embed-wrap ${current.provider === 'Spotify' && current.compact ? 'spotify-compact' : ''} ${current.provider === 'SoundCloud' ? 'soundcloud-embed' : ''}`}>
-            <iframe key={current.embedUrl} src={current.embedUrl} title={`${current.provider} player: ${current.title}`} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
-          </div>
-          <div className="music-player-foot"><span><span className="tiny-dot"/> Playback controls are provided by the original platform</span><a href={current.url} target="_blank" rel="noreferrer">Open source <ExternalLink size={13}/></a></div>
-          {savedMessage && <p className="music-feedback"><Check size={14}/>{savedMessage}</p>}
-        </> : <div className="music-empty-player"><div className="music-empty-disc"><AudioLines size={28}/></div><strong>Your next favourite, right here.</strong><span>Dán liên kết Spotify, SoundCloud, YouTube hoặc YouTube Music để tải trình phát.</span></div>}
-      </section>
-
-      <section className="music-add-panel glass-surface">
-        <div className="music-panel-top"><div><span className="eyebrow">OPTIONAL · MANUAL PLAYER</span><h2>Open a specific link.</h2></div><span className="music-add-mark"><Plus size={17}/></span></div>
+    <section className="music-secondary-tools">
+      <details className="music-manual-details">
+        <summary><span><Plus size={15}/><span><strong>Open a specific link</strong><small>Optional · Spotify, SoundCloud, YouTube or YouTube Music embed</small></span></span><ArrowUpRight size={15}/></summary>
         <form className="music-link-form" onSubmit={event => { event.preventDefault(); loadPlayer() }}>
-          <label htmlFor="music-title">Tên hiển thị <span>Không bắt buộc</span></label>
-          <input id="music-title" value={titleInput} onChange={event => setTitleInput(event.target.value)} placeholder="Ví dụ: Sunday morning playlist" maxLength={80}/>
-          <label htmlFor="music-url">Đường dẫn <span>URL HTTPS</span></label>
+          <label htmlFor="music-title">Display name <span>OPTIONAL</span></label>
+          <input id="music-title" value={titleInput} onChange={event => setTitleInput(event.target.value)} placeholder="Sunday morning playlist" maxLength={80}/>
+          <label htmlFor="music-url">HTTPS link</label>
           <input id="music-url" type="url" value={urlInput} onChange={event => { setUrlInput(event.target.value); setFormError('') }} placeholder="https://music.youtube.com/watch?v=..." required />
           {formError && <p className="music-form-error">{formError}</p>}
-          <button className="primary-button music-load-button" type="submit" disabled={!urlInput.trim()}>Load optional link <ArrowUpRight size={15}/></button>
+          <button className="primary-button music-load-button" type="submit" disabled={!urlInput.trim()}>Load link <ArrowUpRight size={14}/></button>
         </form>
-        <div className="music-supported"><Sparkles size={14}/><p>Chỉ dùng khi bạn muốn mở một bài hoặc playlist cụ thể. Khi tiện ích Daymark được cài, nội dung đang phát trên YouTube Music sẽ tự xuất hiện ở Home.</p></div>
-      </section>
-    </div>
+        <p className="music-supported-note">Manual links are optional. Automatic YouTube Music detection remains the primary listening experience.</p>
+      </details>
+    </section>
 
-    <section className="music-library-section">
-      <div className="music-section-heading"><div><span className="eyebrow">KEPT CLOSE</span><h2>Your listening library.</h2></div><span className="music-count">{String(storage.favourites.length).padStart(2, '0')} SAVED</span></div>
+    <section className="music-library-section music-editorial-library">
+      <div className="music-editorial-section-heading"><div><span className="eyebrow">KEPT CLOSE</span><h2>Your listening library.</h2></div><span>{String(storage.favourites.length).padStart(2, '0')} SAVED</span></div>
       <AnimatePresence mode="popLayout">
-        {storage.favourites.length ? <div className="music-library-grid">{storage.favourites.map(item => {
+        {storage.favourites.length ? <div className="music-library-list">{storage.favourites.map(item => {
           const platform = platforms.find(entry => entry.name === item.provider)
           const Icon = platform?.icon ?? Music2
-          return <motion.article className="music-library-card glass-surface" key={item.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: .97 }}>
-            <div className={`music-library-icon ${platform?.className ?? ''}`}><Icon size={18}/></div>
-            <div className="music-library-copy"><span>{displayProvider(item.provider)}</span><strong>{item.title}</strong><small>{new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', year: 'numeric' }).format(item.addedAt)}</small></div>
-            <button className="music-library-play" onClick={() => playSaved(item)} aria-label={`Tải ${item.title}`} title="Tải vào trình phát"><Plus size={16}/></button>
-            <a className="music-library-open" href={item.url} target="_blank" rel="noreferrer" aria-label={`Mở ${item.title} trên nền tảng gốc`}><ExternalLink size={14}/></a>
-            <button className="music-library-delete" onClick={() => removeSaved(item.id)} aria-label={`Xóa ${item.title}`} title="Xóa khỏi thư viện"><Trash2 size={14}/></button>
+          return <motion.article className="music-library-row" key={item.id} layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -8 }}>
+            <span className="music-library-index">{String(storage.favourites.indexOf(item) + 1).padStart(2, '0')}</span>
+            <span className={`music-library-icon ${platform?.className ?? ''}`}><Icon size={16}/></span>
+            <span className="music-library-copy"><strong>{item.title}</strong><small>{displayProvider(item.provider)} · {new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', year: 'numeric' }).format(item.addedAt)}</small></span>
+            <button className="music-library-play" onClick={() => playSaved(item)} aria-label={`Load ${item.title}`} title="Load into embed player"><Plus size={15}/></button>
+            <a className="music-library-open" href={item.url} target="_blank" rel="noreferrer" aria-label={`Open ${item.title} on original platform`}><ExternalLink size={14}/></a>
+            <button className="music-library-delete" onClick={() => removeSaved(item.id)} aria-label={`Remove ${item.title}`} title="Remove"><Trash2 size={14}/></button>
           </motion.article>
-        })}</div> : <div className="music-library-empty glass-surface"><div><Bookmark size={19}/></div><strong>A small collection, made yours.</strong><span>Tải một liên kết ở trên và nhấn biểu tượng đánh dấu để lưu lại tại đây.</span></div>}
+        })}</div> : <div className="music-library-empty-editorial"><Bookmark size={17}/><span>Your saved links will live here.</span></div>}
       </AnimatePresence>
     </section>
 
-    <footer className="music-footnote"><span><Headphones size={13}/> YOUR LINKS STAY ON THIS DEVICE</span><span><Bookmark size={13}/> {storage.favourites.length} SAVED LINKS</span><span>PLAYBACK IS HOSTED BY THE ORIGINAL PROVIDER</span></footer>
+    <footer className="music-footnote music-editorial-footnote"><span><Headphones size={13}/> LOCAL-FIRST LISTENING</span><span><Bookmark size={13}/> {storage.favourites.length} SAVED LINKS</span><span>THIRD-PARTY PLAYBACK STAYS ON ITS PLATFORM</span></footer>
   </div>
 }
 

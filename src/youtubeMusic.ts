@@ -61,7 +61,6 @@ export function useYouTubeMusicBridge(): YouTubeMusicBridge {
 
     const askForSnapshot = () => window.dispatchEvent(new Event(REQUEST_EVENT))
     askForSnapshot()
-    const startupTimer = window.setTimeout(askForSnapshot, 250)
     const requestTimer = window.setInterval(askForSnapshot, 5000)
     const clockTimer = window.setInterval(() => setClock(Date.now()), 5000)
     const onVisibility = () => { if (document.visibilityState === 'visible') askForSnapshot() }
@@ -70,7 +69,6 @@ export function useYouTubeMusicBridge(): YouTubeMusicBridge {
     return () => {
       window.removeEventListener(READY_EVENT, handleReady)
       window.removeEventListener(UPDATE_EVENT, handleUpdate)
-      window.clearTimeout(startupTimer)
       window.clearInterval(requestTimer)
       window.clearInterval(clockTimer)
       document.removeEventListener('visibilitychange', onVisibility)

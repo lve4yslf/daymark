@@ -7,24 +7,20 @@ import MusicPage from './MusicPage'
 import { useYouTubeMusicBridge, type YouTubeMusicBridge } from './youtubeMusic'
 import { formatDuration, useTimekeeper, type TimekeeperApi } from './timekeeper'
 import {
-  ArrowDownRight,
-  ExternalLink,
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
   Check,
   ChevronDown,
   Clock3,
-  Headphones,
+  ExternalLink,
   GraduationCap,
+  Headphones,
   Leaf,
   Menu,
   Newspaper,
-  Play,
   Plus,
   RefreshCw,
-  Search,
-  Settings2,
   Sparkles,
   Timer,
   X,
@@ -71,9 +67,9 @@ const navItems: NavItem[] = [
 
 
 const pageVariants = {
-  initial: { opacity: 0, y: 10, filter: 'blur(4px)' },
-  animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
-  exit: { opacity: 0, y: -6, filter: 'blur(3px)' },
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -4 },
 }
 
 function useClock() {
@@ -89,9 +85,7 @@ function formatTime(date: Date) {
   return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false }).format(date)
 }
 
-function formatDate(date: Date) {
-  return new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date)
-}
+
 
 function App() {
   const [activeSection, setActiveSection] = useState<Section>('overview')
@@ -150,15 +144,10 @@ function App() {
         </nav>
 
         <div className="sidebar-spacer" />
-        <div className="sidebar-note glass-surface">
-          <div className="note-icon"><Sparkles size={15} /></div>
-          <p className="note-quote">“Little by little, a little becomes a lot.”</p>
-          <span className="note-credit">— TANZANIAN PROVERB</span>
-        </div>
+        <div className="sidebar-local-status"><span className="status-dot" /> LOCAL-FIRST / THIS DEVICE</div>
         <div className="sidebar-footer">
           <div className="avatar">D</div>
-          <div className="profile-copy"><strong>My space</strong><span>Local-first · this device</span></div>
-          <button className="icon-button settings-button" aria-label="Cài đặt (sắp có)" title="Cài đặt sẽ được bổ sung ở phase sau" disabled><Settings2 size={17} /></button>
+          <div className="profile-copy"><strong>My space</strong><span>Personal workspace</span></div>
         </div>
       </aside>
 
@@ -167,12 +156,11 @@ function App() {
           <button className="icon-button mobile-menu-button" aria-label="Mở menu" onClick={() => setMobileMenuOpen(true)}><Menu size={20} /></button>
           <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-slash">/</span><strong>{active.label}</strong></div>
           <div className="topbar-actions">
-            <div className="today-chip"><span className="status-dot" /> Your space, at your pace</div>
-            <button className="icon-button search-button" aria-label="Tìm kiếm (sắp có)" title="Tìm kiếm sẽ được bổ sung ở phase sau" disabled><Search size={17} /></button>
-            <button className="top-date" onClick={() => navigate('graduation')}>
-              <CalendarDays size={15} />
+            <div className="today-chip"><span className="status-dot" /> LOCAL / GMT+7</div>
+            <button className="top-date" onClick={() => navigate('graduation')} title="Open graduation milestones">
+              <CalendarDays size={14} />
               <span>{new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short' }).format(now)}</span>
-              <ChevronDown size={13} />
+              <ChevronDown size={12} />
             </button>
           </div>
         </header>
@@ -218,70 +206,76 @@ function App() {
 }
 
 function Overview({ now, onNavigate, onAddNote, savedNote, timekeeper, youtubeMusic }: { now: Date; onNavigate: (section: Section) => void; onAddNote: () => void; savedNote: string; timekeeper: TimekeeperApi; youtubeMusic: YouTubeMusicBridge }) {
+  const dateParts = new Intl.DateTimeFormat('en-US', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(now)
+
   return (
-    <div className="overview-page">
-      <section className="welcome-section">
-        <div className="welcome-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> {formatDate(now).toUpperCase()}</div>
-          <h1>Make room for<br /><em>what matters.</em></h1>
-          <p>A quieter corner for your time, your studies<br className="desktop-break" /> and the things that make a day yours.</p>
-          <button className="text-button" onClick={() => onNavigate('timekeeper')}>Explore your time <ArrowRight size={16} /></button>
+    <div className="overview-page editorial-home">
+      <section className="home-editorial-hero">
+        <div className="home-editorial-intro">
+          <div className="eyebrow"><span className="eyebrow-line" /> {dateParts.toUpperCase()}</div>
+          <h1>Make today<br /><em>count.</em></h1>
+          <p>A considered space for the time you spend, the things you learn, and everything worth keeping.</p>
+          <button className="text-button" onClick={() => onNavigate('timekeeper')}>Begin with your time <ArrowRight size={15} /></button>
         </div>
-        <div className="clock-card glass-surface">
-          <div className="clock-card-top"><span>LOCAL TIME</span><span className="live-indicator"><i /> LIVE</span></div>
-          <div className="digital-time">{formatTime(now)}</div>
-          <div className="clock-card-bottom"><span>{new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' }).formatToParts(now).find((part) => part.type === 'timeZoneName')?.value ?? 'LOCAL'}</span><span>TAKE IT ONE MOMENT AT A TIME</span></div>
-          <div className="clock-orbit orbit-one" /><div className="clock-orbit orbit-two" />
+        <aside className="home-clock-panel" aria-label="Local time">
+          <div className="home-clock-top"><span>YOUR LOCAL TIME</span><span className="home-live-mark"><i /> LIVE</span></div>
+          <div className="home-clock-value">{formatTime(now)}</div>
+          <div className="home-clock-foot"><span>{new Intl.DateTimeFormat('vi-VN', { weekday: 'long' }).format(now)}</span><span>GMT+7</span></div>
+          <div className="home-clock-reflection">A little more present.</div>
+        </aside>
+      </section>
+
+      <section className="home-day-section">
+        <div className="home-section-index"><span>01</span><span>THE DAY, IN VIEW</span><span className="home-index-line" /></div>
+        <div className="home-stat-strip">
+          <div className="home-stat-item">
+            <span>TIME TRACKED</span>
+            <strong>{formatDuration(timekeeper.todayTrackedMs)}</strong>
+            <small>{timekeeper.todaySessionCount > 0 ? `${timekeeper.todaySessionCount} focused session${timekeeper.todaySessionCount === 1 ? '' : 's'} today` : 'No sessions yet today'}</small>
+          </div>
+          <div className="home-stat-item">
+            <span>SESSIONS KEPT</span>
+            <strong>{String(timekeeper.todaySessionCount).padStart(2, '0')}</strong>
+            <small>Saved on this device</small>
+          </div>
+          <div className="home-stat-item home-stat-action">
+            <span>ONE SMALL STEP</span>
+            <button onClick={() => onNavigate('graduation')}>Review your milestones <ArrowUpRight size={14} /></button>
+            <small>Keep the next chapter in sight</small>
+          </div>
         </div>
       </section>
 
-      <section className="section-heading-row">
-        <div><span className="eyebrow">YOUR DAY, IN VIEW</span><h2>A few things to keep close.</h2></div>
-        <button className="quiet-button" onClick={onAddNote}><Plus size={15} /> Quick note</button>
-      </section>
-
-      <section className="dashboard-grid">
-        <button className="feature-card timer-card glass-surface" onClick={() => onNavigate('timekeeper')}>
-          <div className="card-topline"><span className="card-kicker">01 / TIMEKEEPER</span><span className="card-round-icon"><Timer size={17} /></span></div>
-          <div className="timer-card-main"><div><span className="muted-label">YOUR TRACKED TIME</span><div className="metric-value">{formatDuration(timekeeper.todayTrackedMs)}</div><span className="metric-caption">{timekeeper.todaySessionCount > 0 ? `${timekeeper.todaySessionCount} saved session${timekeeper.todaySessionCount === 1 ? '' : 's'} today` : 'No sessions recorded yet'}</span></div><div className="play-orb"><Play size={16} fill="currentColor" /></div></div>
-          <div className="card-bottomline"><span>Start a session</span><ArrowUpRight size={16} /></div>
-        </button>
-
-        <button className="feature-card exam-card glass-surface" onClick={() => onNavigate('graduation')}>
-          <div className="card-topline"><span className="card-kicker">02 / GRADUATION</span><span className="card-round-icon"><CalendarDays size={17} /></span></div>
-          <div className="exam-content"><span className="muted-label">YOUR NEXT MILESTONE</span><h3>The next chapter<br /><em>starts here.</em></h3><span className="metric-caption">Add your exam date to begin the countdown.</span></div>
-          <div className="card-bottomline"><span>Set important dates</span><ArrowUpRight size={16} /></div>
-          <div className="exam-decoration">2027</div>
-        </button>
-
-        <button className="feature-card news-card glass-surface" onClick={() => onNavigate('news')}>
-          <div className="card-topline"><span className="card-kicker">03 / THE READING ROOM</span><span className="card-round-icon"><Newspaper size={17} /></span></div>
-          <div className="news-preview-art"><div className="news-art-circle" /><div className="news-art-line line-a" /><div className="news-art-line line-b" /><div className="news-art-line line-c" /><span className="news-art-label">CURIOSITY<br />NEVER RESTS</span></div>
-          <div className="news-card-copy"><h3>Stories worth<br />your attention.</h3><span className="metric-caption">Bring your favourite publications together.</span></div>
-          <div className="card-bottomline"><span>Open reading room</span><ArrowUpRight size={16} /></div>
-        </button>
-
-        <button className="feature-card music-card glass-surface" onClick={() => onNavigate('music')}>
-          <div className="card-topline"><span className="card-kicker">04 / MUSIC</span><span className="card-round-icon"><Headphones size={17} /></span></div>
-          <div className="music-art"><div className="music-sun" /><div className="music-hill hill-back" /><div className="music-hill hill-front" /><div className="music-vinyl"><div /></div><span className="music-art-word">SLOW<br />MORNINGS</span></div>
-          <div className="music-card-copy"><h3>A soundtrack<br />for the in-between.</h3><span className="metric-caption">Your listening space, all in one place.</span></div>
-          <div className="card-bottomline"><span>Find your rhythm</span><ArrowUpRight size={16} /></div>
-        </button>
+      <section className="home-places-section">
+        <div className="home-section-index"><span>02</span><span>YOUR PLACES</span><span className="home-index-line" /></div>
+        <div className="home-place-list">
+          <button className="home-place-row" onClick={() => onNavigate('timekeeper')}>
+            <span className="home-place-number">01</span><span className="home-place-icon"><Timer size={17} /></span>
+            <span className="home-place-copy"><strong>Timekeeper</strong><small>Focus, measure, and remember your time.</small></span>
+            <span className="home-place-meta">{formatDuration(timekeeper.todayTrackedMs)} TODAY</span><ArrowUpRight size={16} />
+          </button>
+          <button className="home-place-row" onClick={() => onNavigate('graduation')}>
+            <span className="home-place-number">02</span><span className="home-place-icon"><GraduationCap size={17} /></span>
+            <span className="home-place-copy"><strong>Graduation</strong><small>Study tasks and important milestones.</small></span>
+            <span className="home-place-meta">YOUR NEXT CHAPTER</span><ArrowUpRight size={16} />
+          </button>
+          <button className="home-place-row" onClick={() => onNavigate('news')}>
+            <span className="home-place-number">03</span><span className="home-place-icon"><Newspaper size={17} /></span>
+            <span className="home-place-copy"><strong>Reading room</strong><small>Stories, ideas, and a wider perspective.</small></span>
+            <span className="home-place-meta">STAY CURIOUS</span><ArrowUpRight size={16} />
+          </button>
+        </div>
       </section>
 
       <NowPlayingHomeCard youtubeMusic={youtubeMusic} onNavigate={onNavigate} />
 
-      <section className="bottom-grid">
-        <div className="small-panel glass-surface note-panel">
-          <div className="small-panel-heading"><div><span className="eyebrow">PINBOARD</span><h3>A thought to keep.</h3></div><button className="mini-icon-button" onClick={onAddNote} aria-label="Thêm ghi chú"><Plus size={16} /></button></div>
-          {savedNote ? <p className="saved-note">“{savedNote}”</p> : <p className="empty-note">Keep a little reminder, an idea, or something worth coming back to.</p>}
-          <span className="panel-footnote"><span className="tiny-dot" /> SESSION PREVIEW · NOT YET PERSISTED</span>
+      <section className="home-note-row">
+        <div className="home-note-copy">
+          <div className="home-section-index"><span>03</span><span>PINBOARD</span></div>
+          <h2>{savedNote ? 'A thought to return to.' : 'Leave a thought here.'}</h2>
+          {savedNote ? <p className="home-saved-note">“{savedNote}”</p> : <p>A reminder, an idea, or a line you do not want to lose.</p>}
         </div>
-        <div className="small-panel glass-surface rhythm-panel">
-          <div className="small-panel-heading"><div><span className="eyebrow">A GENTLE REMINDER</span><h3>Progress has its own pace.</h3></div><div className="leaf-illustration"><Leaf size={26} strokeWidth={1.2} /></div></div>
-          <p>Show up for a little while. Let the small things add up.</p>
-          <button className="inline-link" onClick={() => onNavigate('graduation')}>Keep your milestones close <ArrowDownRight size={15} /></button>
-        </div>
+        <button className="home-note-action" onClick={onAddNote}><Plus size={15} /> {savedNote ? 'Add another note' : 'Write a quick note'}</button>
       </section>
     </div>
   )
@@ -292,48 +286,42 @@ function NowPlayingHomeCard({ youtubeMusic, onNavigate }: { youtubeMusic: YouTub
   const isFresh = youtubeMusic.fresh
   const isPlaying = Boolean(track && isFresh && track.state === 'playing')
   const progressPercent = track && track.durationMs > 0 ? Math.min(100, (track.progressMs / track.durationMs) * 100) : 0
-  const stateLabel = isPlaying ? 'NOW PLAYING' : track && isFresh && track.state === 'paused' ? 'PAUSED ON YT MUSIC' : 'LAST LISTENED'
+  const stateLabel = isPlaying ? 'PLAYING NOW' : track && isFresh && track.state === 'paused' ? 'PAUSED' : 'LAST DETECTED'
 
   return (
-    <section className="home-now-playing glass-surface" aria-label="YouTube Music Now Playing">
-      <div className="home-now-playing-heading">
-        <div><span className="eyebrow"><span className="eyebrow-line" /> YOUR SOUNDTRACK</span><h2>Now playing.</h2></div>
-        <span className={`home-ytm-state ${isPlaying ? 'is-playing' : ''}`}><i />{track ? stateLabel : youtubeMusic.available ? 'YTM BRIDGE READY' : 'YTM BRIDGE NEEDED'}</span>
+    <section className="home-listening-surface" aria-label="YouTube Music Now Playing">
+      <div className="home-listening-aside">
+        <span className="home-section-index"><span>04</span><span>LISTENING</span></span>
+        <Headphones size={18} />
+        <span className="home-listening-caption">YOUR SOUNDTRACK<br />IN REAL TIME</span>
       </div>
-
-      {track ? (
-        <div className="home-now-playing-track">
-          <div className="home-track-art">
-            {track.imageUrl ? <img src={track.imageUrl} alt={`${track.title} cover art`} /> : <Headphones size={25} />}
-          </div>
-          <div className="home-track-copy">
-            <span>{track.artist}{track.album ? ` · ${track.album}` : ''}</span>
-            <strong>{track.title}</strong>
-            {track.durationMs > 0 && <div className="home-track-progress" aria-label={`Track progress ${Math.round(progressPercent)} percent`}><span style={{ width: `${progressPercent}%` }} /></div>}
-            <small>{isFresh ? (track.state === 'playing' ? 'Playing in your YouTube Music tab' : track.state === 'paused' ? 'Paused in your YouTube Music tab' : 'YouTube Music is idle') : 'Last detected track · open YouTube Music to sync live status'}</small>
-          </div>
-          <div className="home-track-actions">
-            <button className="quiet-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading} aria-label="Làm mới trạng thái nhạc" title="Làm mới trạng thái nhạc"><RefreshCw size={14} className={youtubeMusic.loading ? 'is-spinning' : ''} /></button>
-            <a className="home-open-ytmusic" href={track.songUrl || 'https://music.youtube.com/'} target="_blank" rel="noreferrer"><span>Open in YouTube Music</span><ExternalLink size={14} /></a>
-          </div>
+      <div className="home-listening-main">
+        <div className="home-listening-head">
+          <span>YOUTUBE MUSIC</span>
+          <span className={`home-listening-state ${isPlaying ? 'is-playing' : ''}`}><i />{track ? stateLabel : youtubeMusic.available ? 'BRIDGE READY' : 'NOT CONNECTED'}</span>
         </div>
-      ) : (
-        <div className="home-now-playing-empty">
-          <div className="home-now-playing-note"><Headphones size={20} /></div>
-          <div className="home-now-playing-copy">
-            <strong>{youtubeMusic.available ? 'Your listening space is ready.' : 'Let your music find its way here.'}</strong>
-            <span>{youtubeMusic.available ? 'Open music.youtube.com in another tab and play something. The track will appear here automatically.' : 'Install the small Daymark browser bridge once. It reads only the visible YouTube Music player metadata and sends it locally to this dashboard.'}</span>
+        {track ? (
+          <div className="home-listening-track">
+            <div className="home-listening-art">
+              {track.imageUrl ? <img src={track.imageUrl} alt={`${track.title} cover art`} /> : <Headphones size={24} />}
+            </div>
+            <div className="home-listening-copy">
+              <strong>{track.title}</strong>
+              <span>{track.artist}{track.album ? ` · ${track.album}` : ''}</span>
+              <div className="home-listening-progress" aria-label={`Track progress ${Math.round(progressPercent)} percent`}><span style={{ width: `${progressPercent}%` }} /></div>
+              <small>{isFresh ? (track.state === 'playing' ? 'Playing in another tab' : track.state === 'paused' ? 'Paused in YouTube Music' : 'Player is idle') : 'Last detected · open YouTube Music to sync live status'}</small>
+            </div>
+            <div className="home-listening-actions">
+              <button className="home-refresh-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading} aria-label="Refresh listening status" title="Refresh"><RefreshCw size={15} className={youtubeMusic.loading ? 'is-spinning' : ''} /></button>
+              <a href={track.songUrl || 'https://music.youtube.com/'} target="_blank" rel="noreferrer">OPEN TRACK <ExternalLink size={13} /></a>
+            </div>
           </div>
-          {youtubeMusic.available ? (
-            <button className="quiet-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading}><RefreshCw size={14} className={youtubeMusic.loading ? 'is-spinning' : ''} /> Refresh</button>
-          ) : (
-            <button className="primary-button" onClick={() => onNavigate('music')}>Set up YouTube Music <ArrowUpRight size={14} /></button>
-          )}
-        </div>
-      )}
-      <div className="home-now-playing-footer">
-        <span><span className="tiny-dot" /> Local sync from your open YouTube Music tab</span>
-        <button className="inline-link" onClick={() => onNavigate('music')}>Listening room <ArrowUpRight size={13} /></button>
+        ) : (
+          <div className="home-listening-empty">
+            <div><strong>{youtubeMusic.available ? 'Ready when you are.' : 'Let the music find its way here.'}</strong><span>{youtubeMusic.available ? 'Open YouTube Music in another tab and play something.' : 'Connect the Daymark browser bridge once. Your current track will appear here automatically.'}</span></div>
+            {youtubeMusic.available ? <button className="home-refresh-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading} aria-label="Refresh listening status"><RefreshCw size={15} className={youtubeMusic.loading ? 'is-spinning' : ''} /></button> : <button className="home-setup-link" onClick={() => onNavigate('music')}>SET UP <ArrowUpRight size={13} /></button>}
+          </div>
+        )}
       </div>
     </section>
   )
