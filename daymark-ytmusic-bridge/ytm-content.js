@@ -2,6 +2,8 @@
   const STORAGE_KEY = 'daymark.ytm.nowPlaying.v1'
   let lastFingerprint = ''
   let lastWriteAt = 0
+  let observedPlayerBar = null
+  let playerObserver = null
 
   const clean = (value) => (value || '').replace(/\s+/g, ' ').trim()
 
@@ -102,11 +104,28 @@
     }
   }
 
-  publish()
-  window.setInterval(publish, 2000)
-  const playerBar = document.querySelector('ytmusic-player-bar')
-  if (playerBar) {
-    const observer = new MutationObserver(() => publish())
-    observer.observe(playerBar, { subtree: true, childList: true, attributes: true, characterData: true })
+  function observePlayerBar() {
+    const playerBar = document.querySelector('ytmusic-player-bar')
+    if (!playerBar || playerBar === observedPlayerBar) return
+
+    playerObserver?.disconnect()
+    observedPlayerBar = playerBar
+    playerObserver = new MutationObserver(() => publish())
+    playerObserver.observe(playerBar, { subtree: true, childList: true, attributes: true, characterData: true })
+    publish()
   }
+
+  // YouTube Music is a single-page app. The player may mount after document_idle
+  // or be replaced during client-side navigation, so keep its observer attached.
+  window.addEventListener('yt-navigate-finish', () => {
+    observePlayerBar()
+    publish()
+  })
+
+  observePlayerBar()
+  publish()
+  window.setInterval(() => {
+    observePlayerBar()
+    publish()
+  }, 2000)
 })();

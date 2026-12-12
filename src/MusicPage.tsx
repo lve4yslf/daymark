@@ -190,7 +190,7 @@ function MusicPage({ youtubeMusic }: { youtubeMusic: YouTubeMusicBridge }) {
       <div className="ytm-connect-copy">
         <span className="eyebrow">AUTOMATIC NOW PLAYING · YOUTUBE MUSIC</span>
         <h2>Your music, already in motion.</h2>
-        <p>Daymark nhận tên bài, nghệ sĩ, ảnh bìa và tiến độ từ tab YouTube Music đang mở. Không cần dán link hay đăng nhập thêm; dữ liệu chỉ đi qua tiện ích trên trình duyệt và lưu cục bộ.</p>
+        <p>Daymark tự nhận tên bài, nghệ sĩ, ảnh bìa và tiến độ từ tab YouTube Music đang mở. Tiện ích hoạt động trên cả tên miền Vercel và localhost; không cần dán link hay đăng nhập thêm. Dữ liệu chỉ đi qua tiện ích trong cùng hồ sơ trình duyệt và được lưu cục bộ.</p>
         <div className="ytm-privacy-note"><span className="tiny-dot" /> {youtubeMusic.available ? 'DAYMARK BRIDGE DETECTED · LOCAL CONNECTION' : 'CHƯA PHÁT HIỆN DAYMARK BRIDGE'}</div>
         {youtubeMusic.track && <span className="ytm-connect-message">{youtubeMusic.track.title} · {youtubeMusic.track.artist}</span>}
       </div>
@@ -205,10 +205,11 @@ function MusicPage({ youtubeMusic }: { youtubeMusic: YouTubeMusicBridge }) {
         </> : <>
           <span className="ytm-connect-state">ONE-TIME BROWSER SETUP</span>
           <ol className="ytm-setup-steps">
-            <li>Giải nén project Daymark.</li>
-            <li>Mở <code>chrome://extensions</code> và bật Developer mode.</li>
-            <li>Chọn Load unpacked, trỏ đến thư mục <code>daymark-ytmusic-bridge</code>.</li>
-            <li>Mở <code>music.youtube.com</code>, phát một bài rồi quay lại Home.</li>
+            <li>Giải nén project Daymark và mở <code>chrome://extensions</code>.</li>
+            <li>Bật Developer mode → chọn Load unpacked → chọn thư mục <code>daymark-ytmusic-bridge</code>.</li>
+            <li>Trong Details → Site access, cho phép <code>daymark-love-7ad9.vercel.app</code> và <code>music.youtube.com</code>.</li>
+            <li>Nếu đã cài bản cũ, nhấn Reload trên thẻ extension; sau đó tải lại Daymark.</li>
+            <li>Mở <code>music.youtube.com</code>, phát nhạc trong cùng Chrome profile rồi quay lại Home.</li>
           </ol>
           <a className="quiet-button ytm-open-music" href="https://music.youtube.com/" target="_blank" rel="noreferrer">Open YouTube Music <ArrowUpRight size={14}/></a>
         </>}

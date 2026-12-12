@@ -1,26 +1,36 @@
 {
   "manifest_version": 3,
   "name": "Daymark · YouTube Music Bridge",
-  "version": "1.0.0",
-  "description": "Reads the current YouTube Music player metadata locally and shares it with your Daymark dashboard.",
-  "permissions": ["storage"],
+  "version": "1.1.0",
+  "description": "Reads visible YouTube Music playback metadata and shares it with Daymark on localhost or the production Vercel site.",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://music.youtube.com/*",
+    "https://daymark-love-7ad9.vercel.app/*",
     "http://127.0.0.1:5173/*",
     "http://localhost:5173/*"
   ],
   "content_scripts": [
     {
-      "matches": ["https://music.youtube.com/*"],
-      "js": ["ytm-content.js"],
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "ytm-content.js"
+      ],
       "run_at": "document_idle"
     },
     {
       "matches": [
+        "https://daymark-love-7ad9.vercel.app/*",
         "http://127.0.0.1:5173/*",
         "http://localhost:5173/*"
       ],
-      "js": ["daymark-bridge.js"],
+      "js": [
+        "daymark-bridge.js"
+      ],
       "run_at": "document_start"
     }
   ]

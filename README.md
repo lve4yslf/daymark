@@ -1,4 +1,4 @@
-# Daymark — Phase 05: YouTube Music Now Playing
+# Daymark — Phase 05: YouTube Music Now Playing (Vercel-ready)
 
 Daymark is a local-first personal dashboard built with React, TypeScript and Vite.
 
@@ -8,41 +8,70 @@ Daymark is a local-first personal dashboard built with React, TypeScript and Vit
 - Phase 03: Graduation dashboard, configurable exam countdown, study checklist and important milestones.
 - Phase 04: Reading Room with RSS feeds, categories, search, bookmarks and custom feed management.
 - Phase 05: Listening Room with Spotify, SoundCloud, YouTube and YouTube Music link parsing, supported embeds and a local favourites library.
-- Phase 05 refinement: YouTube Music Now Playing on Home through a small, local-only Chromium browser extension.
+- Phase 05 refinement: YouTube Music Now Playing on Home through a local Chromium browser extension. The extension supports the production Vercel origin and local development origins.
 
-## Run Daymark
+## Run locally
 
 ```powershell
 npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173/`. The Vite server is pinned to this address because the companion extension has a narrow host match for it.
+Open `http://127.0.0.1:5173/`.
 
-## Enable automatic YouTube Music Now Playing
+## Automatic YouTube Music Now Playing
 
-YouTube Music does not provide a public official API for a third-party website to read its live playback state. Daymark therefore includes a companion browser extension that reads the visible player metadata from the YouTube Music tab and relays it locally to the Daymark tab. The extension does not sign in to Google, read account credentials/cookies, or use a cloud database.
+YouTube Music does not provide a public official API for a third-party website to read the live player state. Daymark uses a small browser extension as a local bridge: one content script reads the visible player metadata in the YouTube Music tab, and another content script relays the latest snapshot to the Daymark tab through the extension's local storage and DOM events. No Google OAuth, YouTube password, cookie access, cloud database or Vercel API route is used by this feature.
 
-### One-time setup in Chrome / Chromium browsers
+### Supported Daymark origins
 
-1. Extract the complete Daymark ZIP.
-2. Open `chrome://extensions/` in the same browser profile that you use for Daymark and YouTube Music.
-3. Turn on **Developer mode**.
-4. Select **Load unpacked**.
-5. Choose the `daymark-ytmusic-bridge` folder inside the extracted `daymark` project folder (the folder containing `manifest.json`).
-6. Keep Daymark running at `http://127.0.0.1:5173/`.
-7. Open `https://music.youtube.com/` in another tab and start playing a track.
-8. Return to Daymark Home. The track title, artist, album when available, cover image, playback status and progress should appear automatically. Refresh both tabs once if the bridge was installed while they were already open.
+The included extension version `1.1.0` is configured for:
 
-### What the extension reads and stores
+- Production: `https://daymark-love-7ad9.vercel.app/*`
+- Local development: `http://127.0.0.1:5173/*`
+- Local development alias: `http://localhost:5173/*`
+- Player source: `https://music.youtube.com/*`
 
-- Runs on `https://music.youtube.com/*` and the local Daymark development origin only.
-- Reads the current player title, artist/byline, album when available, cover image, current position, duration and play/pause state.
-- Stores the latest snapshot in the browser extension's `chrome.storage.local` area on this device.
-- Passes the snapshot between the two tabs through the extension content scripts. There is no Daymark cloud service, Supabase account, Google OAuth or external request in this bridge.
-- Does not read YouTube login credentials, cookies, account history, general browsing history or other sites.
+The production domain is explicitly listed in both `host_permissions` and the Daymark bridge's `content_scripts.matches`. Chrome uses content-script match patterns to decide which pages receive a content script; adding only the Vercel URL in application code would not be enough. See the [Chrome content scripts manifest reference](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts) and [permissions reference](https://developer.chrome.com/docs/extensions/develop/concepts/declare-permissions).
 
-The YouTube Music web interface can change its internal page structure. If Google changes the player markup or media metadata behavior, the extractor may need an update. The YouTube Music tab must remain open for live updates; if it is closed, Home keeps the last detected track and labels it as a previous/last track once the snapshot becomes stale.
+### One-time setup in Chrome / Chromium
+
+1. Extract the complete Daymark project to a folder that will stay on your computer.
+2. Open `chrome://extensions/` in the same browser profile used for both Daymark and YouTube Music.
+3. Enable **Developer mode**.
+4. Select **Load unpacked** and choose the `daymark-ytmusic-bridge` folder (the folder containing `manifest.json`).
+5. Open the extension's **Details** page and verify that site access is allowed for `daymark-love-7ad9.vercel.app` and `music.youtube.com`. For local development, also allow `127.0.0.1` / `localhost`.
+6. Open `https://daymark-love-7ad9.vercel.app/` in Chrome and refresh the page after installing or reloading the extension.
+7. Open `https://music.youtube.com/` in another tab in the same Chrome profile and start a track.
+8. Return to Daymark Home. The title, artist, album when available, cover image, playback status and progress should appear in **Now playing**.
+
+### Updating from an earlier Daymark bridge
+
+The previous extension version only matched localhost. To update it:
+
+1. Replace the project files with this version, keeping the `daymark-ytmusic-bridge` folder together.
+2. Go to `chrome://extensions/`.
+3. Find **Daymark · YouTube Music Bridge** and press its **Reload** button. If it was loaded from another folder, use **Load unpacked** to select this version's `daymark-ytmusic-bridge` folder, then disable/remove the old duplicate after confirming the new one works.
+4. Accept/enable the newly requested Vercel site access if Chrome asks, and verify the extension's **Site access** settings.
+5. Refresh both the Vercel Daymark tab and the YouTube Music tab.
+
+### How data moves
+
+- `ytm-content.js` runs only on `music.youtube.com` and extracts the visible current player information.
+- The extractor saves the latest snapshot in the extension's `chrome.storage.local` area on this browser profile.
+- `daymark-bridge.js` runs only on the exact Daymark origins listed above. It reads the extension-local snapshot and sends it to the page's React hook.
+- Home and the Music page listen for the bridge and show the latest track.
+- The data remains local to the browser profile. It does not sync to Vercel or to another device/browser profile.
+
+### Requirements and limitations
+
+- Use a desktop Chromium browser (such as Chrome or Edge) that supports unpacked Manifest V3 extensions.
+- Install/enable the extension in the same browser profile as the Daymark and YouTube Music tabs.
+- Keep the YouTube Music tab open for live updates. If it closes, Daymark keeps the previous snapshot and labels it as the last detected track once it becomes stale.
+- The extension reads player metadata, not audio. Playback and audio controls remain on YouTube Music.
+- This feature does not depend on Daymark running on localhost. The production Vercel origin is explicitly supported.
+- If the Vercel project is moved to a different custom domain or a different production hostname, add that exact origin to both `host_permissions` and the Daymark bridge's `content_scripts.matches` in `daymark-ytmusic-bridge/manifest.json`, then reload the extension in Chrome.
+- Preview deployment URLs are not automatically allowed. Only the production domain above and the listed local origins are included, intentionally limiting the extension's site access.
 
 ## Music Hub
 
