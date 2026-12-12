@@ -82,7 +82,7 @@ function parseListeningUrl(raw: string): Omit<PlayerSource, 'title'> | null {
     if (url.pathname === '/' || url.pathname.length < 2) return null
     const player = new URL('https://w.soundcloud.com/player/')
     player.searchParams.set('url', url.toString())
-    player.searchParams.set('color', '#B97855')
+    player.searchParams.set('color', '#B7C58A')
     player.searchParams.set('auto_play', 'false')
     player.searchParams.set('hide_related', 'true')
     player.searchParams.set('show_comments', 'false')
@@ -198,7 +198,8 @@ function MusicPage({ youtubeMusic }: { youtubeMusic: YouTubeMusicBridge }) {
       </div>
     </header>
 
-    <section className="music-now-stage" aria-label="YouTube Music currently playing">
+    <section className={`music-now-stage ${detectedTrack?.imageUrl ? 'has-stage-art' : ''}`} aria-label="YouTube Music currently playing">
+      {detectedTrack?.imageUrl && <div className="music-stage-backdrop" aria-hidden="true"><img src={detectedTrack.imageUrl} alt="" /></div>}
       <div className="music-stage-art-wrap">
         {detectedTrack?.imageUrl ? (
           <img className="music-stage-art" src={detectedTrack.imageUrl} alt={`${detectedTrack.title} cover art`} />

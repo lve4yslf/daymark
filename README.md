@@ -9,7 +9,8 @@ Daymark is a local-first personal dashboard built with React, TypeScript and Vit
 - Phase 04: Reading Room with RSS feeds, categories, search, bookmarks and custom feed management.
 - Phase 05: Listening Room with Spotify, SoundCloud, YouTube and YouTube Music link parsing, supported embeds and a local favourites library.
 - Phase 05 refinement: YouTube Music Now Playing on Home through a small, local-only Chromium browser extension.
-- LIQUID / STILL: Hybrid editorial redesign for Home and Music, with a restrained three-colour palette, a quieter navigation rail, and a real-metadata-first listening surface.
+- LIQUID / STILL: Hybrid editorial redesign with a three-colour palette, a quieter navigation rail, and a real-metadata-first listening surface.
+- Editorial pass 02: Minimal Home with live date/time, exam countdown, RSS briefing based on selected topics, and a glass-liquid Now Playing surface. News, Graduation and Timekeeper layouts are also refined without changing their local data keys or core workflows.
 
 ## Run Daymark
 
@@ -47,8 +48,8 @@ The YouTube Music web interface can change its internal page structure. If Googl
 
 ## LIQUID / STILL interface
 
-- Home uses an editorial hierarchy: one clock surface, compact daily metrics, three destination rows, and a single Now Playing surface.
-- Music gives the detected YouTube Music track and its real cover artwork visual priority. It does not fabricate album art or imitate audio controls that the bridge does not expose.
+- Home is reduced to four essentials: local date/time, a latest-news briefing based on selected topics, the configured exam countdown, and the Now Playing surface. No task metrics, pinboard or decorative destination cards are shown on Home.
+- Home and Music use the same dark glass-liquid player treatment, with restrained blur, translucent edges, and the detected YouTube Music cover as a soft ambient layer. The track artwork remains real; the interface does not fabricate album art or imitate audio controls that the bridge does not expose.
 - The visual system uses Deep Ink, Porcelain and Mineral Lime with dark glass navigation and selected light glass surfaces.
 
 ## Music Hub
@@ -60,7 +61,8 @@ The YouTube Music web interface can change its internal page structure. If Googl
 
 ## News data and privacy
 
-- Feed preferences and saved article links are stored locally under `daymark.news.v1`.
+- Feed preferences, selected Home topics and saved article links are stored locally under `daymark.news.v1`.
+- The latest feed snapshot is cached locally under `daymark.news.cache.v1` so Home can show fresh headlines without remounting the News page.
 - Default feeds include VnExpress, Tuoi Tre and Thanh Nien RSS endpoints.
 - Custom public RSS/Atom feeds can be added in the Reading Room.
 - RSS retrieval uses the third-party rss2json service as a browser CORS bridge. Feed URLs and requests are therefore sent to that service; its availability and rate limits are outside Daymark's control.

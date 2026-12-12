@@ -5,10 +5,10 @@ import GraduationPage from './GraduationPage'
 import NewsPage from './NewsPage'
 import MusicPage from './MusicPage'
 import { useYouTubeMusicBridge, type YouTubeMusicBridge } from './youtubeMusic'
-import { formatDuration, useTimekeeper, type TimekeeperApi } from './timekeeper'
+import { useTimekeeper } from './timekeeper'
+import { fetchNewsArticles, loadNewsPreferences, loadNewsSnapshot, NEWS_UPDATE_EVENT, PRESET_FEEDS, type NewsPreferences, type NewsSnapshot } from './newsStore'
 import {
   ArrowRight,
-  ArrowUpRight,
   CalendarDays,
   Check,
   ChevronDown,
@@ -19,7 +19,6 @@ import {
   Leaf,
   Menu,
   Newspaper,
-  Plus,
   RefreshCw,
   Sparkles,
   Timer,
@@ -39,7 +38,7 @@ type NavItem = {
 
 const navItems: NavItem[] = [
   {
-    id: 'overview', label: 'Overview', icon: Leaf,
+    id: 'overview', label: 'Home', icon: Leaf,
     eyebrow: 'YOUR PERSONAL SPACE', title: 'Make room for what matters.',
     description: 'A calm place to keep track of your time, your studies and the little things in between.',
   },
@@ -90,9 +89,6 @@ function formatTime(date: Date) {
 function App() {
   const [activeSection, setActiveSection] = useState<Section>('overview')
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [showQuickNote, setShowQuickNote] = useState(false)
-  const [note, setNote] = useState('')
-  const [savedNote, setSavedNote] = useState('')
   const now = useClock()
   const timekeeper = useTimekeeper()
   const youtubeMusic = useYouTubeMusicBridge()
@@ -103,13 +99,6 @@ function App() {
     setMobileMenuOpen(false)
   }
 
-  const saveNote = () => {
-    const trimmed = note.trim()
-    if (!trimmed) return
-    setSavedNote(trimmed)
-    setNote('')
-    setShowQuickNote(false)
-  }
 
   return (
     <div className="app-shell">
@@ -169,7 +158,7 @@ function App() {
           <AnimatePresence mode="wait">
             <motion.div key={activeSection} variants={pageVariants} initial="initial" animate="animate" exit="exit" transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}>
               {activeSection === 'overview' ? (
-                <Overview now={now} onNavigate={navigate} onAddNote={() => setShowQuickNote(true)} savedNote={savedNote} timekeeper={timekeeper} youtubeMusic={youtubeMusic} />
+                <Overview now={now} onNavigate={navigate} youtubeMusic={youtubeMusic} />
               ) : activeSection === 'timekeeper' ? (
                 <TimekeeperPage api={timekeeper} />
               ) : activeSection === 'graduation' ? (
@@ -185,98 +174,125 @@ function App() {
           </AnimatePresence>
           <footer className="page-footer">
             <span>DAYMARK <span className="footer-separator">✳</span> A LITTLE MORE PRESENT</span>
-            <span>PHASE 05 · MUSIC</span>
+            <span>LIQUID / STILL · PASS 02</span>
           </footer>
         </div>
       </main>
 
-      <AnimatePresence>
-        {showQuickNote && (
-          <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onMouseDown={(event) => { if (event.target === event.currentTarget) setShowQuickNote(false) }}>
-            <motion.div className="quick-note-modal glass-surface" initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 8, scale: 0.98 }} transition={{ duration: 0.22 }}>
-              <div className="modal-heading"><div><span className="eyebrow">A SMALL THOUGHT</span><h2>Leave a note.</h2></div><button className="icon-button" onClick={() => setShowQuickNote(false)} aria-label="Đóng"><X size={18} /></button></div>
-              <textarea autoFocus value={note} onChange={(event) => setNote(event.target.value)} placeholder="Something you want to remember..." maxLength={240} />
-              <div className="modal-actions"><span>{note.length}/240</span><button className="primary-button" onClick={saveNote} disabled={!note.trim()}>Save note <ArrowRight size={15} /></button></div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
   )
 }
 
-function Overview({ now, onNavigate, onAddNote, savedNote, timekeeper, youtubeMusic }: { now: Date; onNavigate: (section: Section) => void; onAddNote: () => void; savedNote: string; timekeeper: TimekeeperApi; youtubeMusic: YouTubeMusicBridge }) {
-  const dateParts = new Intl.DateTimeFormat('en-US', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(now)
+type HomeExam = { examDate: string; daysRemaining: number | null }
+
+function readHomeExam(): HomeExam {
+  try {
+    const stored = JSON.parse(localStorage.getItem('daymark.graduation.v1') || '{}') as { examDate?: unknown }
+    const examDate = typeof stored.examDate === 'string' ? stored.examDate : ''
+    if (!examDate) return { examDate: '', daysRemaining: null }
+    const target = new Date(`${examDate}T00:00:00`)
+    if (Number.isNaN(target.getTime())) return { examDate: '', daysRemaining: null }
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    return { examDate, daysRemaining: Math.ceil((target.getTime() - today.getTime()) / 86400000) }
+  } catch {
+    return { examDate: '', daysRemaining: null }
+  }
+}
+
+function displayExamDate(value: string) {
+  if (!value) return ''
+  return new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(`${value}T00:00:00`))
+}
+
+function displayNewsDate(value: string) {
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return 'Mới cập nhật'
+  return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(parsed)
+}
+
+function Overview({ now, onNavigate, youtubeMusic }: { now: Date; onNavigate: (section: Section) => void; youtubeMusic: YouTubeMusicBridge }) {
+  const [newsSnapshot, setNewsSnapshot] = useState<NewsSnapshot>(loadNewsSnapshot)
+  const [newsPreferences] = useState<NewsPreferences>(loadNewsPreferences)
+  const [exam] = useState<HomeExam>(readHomeExam)
+  const selectedTopics = newsPreferences.homeTopics
+  const featuredNews = useMemo(
+    () => newsSnapshot.articles.filter(article => selectedTopics.includes(article.category)).slice(0, 3),
+    [newsSnapshot.articles, selectedTopics],
+  )
+  const fullDate = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' }).format(now)
+
+  useEffect(() => {
+    const onNewsUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<NewsSnapshot>).detail
+      if (detail && Array.isArray(detail.articles)) setNewsSnapshot(detail)
+    }
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === 'daymark.news.cache.v1') setNewsSnapshot(loadNewsSnapshot())
+    }
+    window.addEventListener(NEWS_UPDATE_EVENT, onNewsUpdate)
+    window.addEventListener('storage', onStorage)
+    return () => {
+      window.removeEventListener(NEWS_UPDATE_EVENT, onNewsUpdate)
+      window.removeEventListener('storage', onStorage)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (newsSnapshot.updatedAt && Date.now() - newsSnapshot.updatedAt < 15 * 60 * 1000) return
+    let cancelled = false
+    void fetchNewsArticles([...PRESET_FEEDS, ...newsPreferences.customFeeds]).then(result => {
+      if (cancelled) return
+      const snapshot = { ...result, updatedAt: Date.now() }
+      localStorage.setItem('daymark.news.cache.v1', JSON.stringify(snapshot))
+      window.dispatchEvent(new CustomEvent(NEWS_UPDATE_EVENT, { detail: snapshot }))
+      setNewsSnapshot(snapshot)
+    })
+    return () => { cancelled = true }
+  }, [newsPreferences.customFeeds, newsSnapshot.updatedAt])
 
   return (
-    <div className="overview-page editorial-home">
-      <section className="home-editorial-hero">
-        <div className="home-editorial-intro">
-          <div className="eyebrow"><span className="eyebrow-line" /> {dateParts.toUpperCase()}</div>
-          <h1>Make today<br /><em>count.</em></h1>
-          <p>A considered space for the time you spend, the things you learn, and everything worth keeping.</p>
-          <button className="text-button" onClick={() => onNavigate('timekeeper')}>Begin with your time <ArrowRight size={15} /></button>
+    <div className="minimal-home">
+      <section className="home-time-exam">
+        <div className="home-time-display">
+          <div className="eyebrow"><span className="eyebrow-line" /> TODAY · LOCAL TIME</div>
+          <div className="home-date-line">{fullDate}</div>
+          <div className="home-clock-large" aria-label={`Giờ hiện tại ${formatTime(now)}`}>{formatTime(now)}</div>
+          <div className="home-time-zone"><span className="home-live-mark"><i /> LIVE</span><span>VIETNAM · GMT+7</span></div>
         </div>
-        <aside className="home-clock-panel" aria-label="Local time">
-          <div className="home-clock-top"><span>YOUR LOCAL TIME</span><span className="home-live-mark"><i /> LIVE</span></div>
-          <div className="home-clock-value">{formatTime(now)}</div>
-          <div className="home-clock-foot"><span>{new Intl.DateTimeFormat('vi-VN', { weekday: 'long' }).format(now)}</span><span>GMT+7</span></div>
-          <div className="home-clock-reflection">A little more present.</div>
-        </aside>
+
+        <button className="home-exam-panel" onClick={() => onNavigate('graduation')} aria-label="Mở trang Graduation để xem ngày thi">
+          <span className="home-exam-kicker"><GraduationCap size={15} /> EXAM COUNTDOWN</span>
+          {exam.daysRemaining === null ? <strong className="home-exam-number home-exam-unset">—</strong> : <strong className="home-exam-number">{exam.daysRemaining < 0 ? 'DONE' : exam.daysRemaining}</strong>}
+          <span className="home-exam-unit">{exam.daysRemaining === null ? 'Chưa thiết lập ngày thi' : exam.daysRemaining < 0 ? 'Kỳ thi đã qua' : exam.daysRemaining === 0 ? 'HÔM NAY' : 'NGÀY CÒN LẠI'}</span>
+          <span className="home-exam-date">{exam.examDate ? displayExamDate(exam.examDate) : 'Thiết lập ngày thi của bạn'} <ArrowRight size={14} /></span>
+        </button>
       </section>
 
-      <section className="home-day-section">
-        <div className="home-section-index"><span>01</span><span>THE DAY, IN VIEW</span><span className="home-index-line" /></div>
-        <div className="home-stat-strip">
-          <div className="home-stat-item">
-            <span>TIME TRACKED</span>
-            <strong>{formatDuration(timekeeper.todayTrackedMs)}</strong>
-            <small>{timekeeper.todaySessionCount > 0 ? `${timekeeper.todaySessionCount} focused session${timekeeper.todaySessionCount === 1 ? '' : 's'} today` : 'No sessions yet today'}</small>
-          </div>
-          <div className="home-stat-item">
-            <span>SESSIONS KEPT</span>
-            <strong>{String(timekeeper.todaySessionCount).padStart(2, '0')}</strong>
-            <small>Saved on this device</small>
-          </div>
-          <div className="home-stat-item home-stat-action">
-            <span>ONE SMALL STEP</span>
-            <button onClick={() => onNavigate('graduation')}>Review your milestones <ArrowUpRight size={14} /></button>
-            <small>Keep the next chapter in sight</small>
-          </div>
+      <section className="home-briefing">
+        <div className="home-briefing-heading">
+          <div><span className="eyebrow"><span className="eyebrow-line" /> THE LATEST</span><h2>Bản tin của bạn.</h2></div>
+          <button className="home-text-link" onClick={() => onNavigate('news')}>Tất cả tin tức <ArrowRight size={14} /></button>
         </div>
-      </section>
-
-      <section className="home-places-section">
-        <div className="home-section-index"><span>02</span><span>YOUR PLACES</span><span className="home-index-line" /></div>
-        <div className="home-place-list">
-          <button className="home-place-row" onClick={() => onNavigate('timekeeper')}>
-            <span className="home-place-number">01</span><span className="home-place-icon"><Timer size={17} /></span>
-            <span className="home-place-copy"><strong>Timekeeper</strong><small>Focus, measure, and remember your time.</small></span>
-            <span className="home-place-meta">{formatDuration(timekeeper.todayTrackedMs)} TODAY</span><ArrowUpRight size={16} />
-          </button>
-          <button className="home-place-row" onClick={() => onNavigate('graduation')}>
-            <span className="home-place-number">02</span><span className="home-place-icon"><GraduationCap size={17} /></span>
-            <span className="home-place-copy"><strong>Graduation</strong><small>Study tasks and important milestones.</small></span>
-            <span className="home-place-meta">YOUR NEXT CHAPTER</span><ArrowUpRight size={16} />
-          </button>
-          <button className="home-place-row" onClick={() => onNavigate('news')}>
-            <span className="home-place-number">03</span><span className="home-place-icon"><Newspaper size={17} /></span>
-            <span className="home-place-copy"><strong>Reading room</strong><small>Stories, ideas, and a wider perspective.</small></span>
-            <span className="home-place-meta">STAY CURIOUS</span><ArrowUpRight size={16} />
-          </button>
+        <div className="home-topic-line">
+          <span>ĐANG THEO DÕI</span>
+          {selectedTopics.length ? selectedTopics.map(topic => <span className="home-topic-chip" key={topic}>{topic}</span>) : <span className="home-no-topics">Chưa chọn chủ đề</span>}
+          <button onClick={() => onNavigate('news')}>Chỉnh sửa</button>
         </div>
+        {featuredNews.length ? <div className="home-news-list">
+          {featuredNews.map((article, index) => <a className="home-news-row" href={article.link} target="_blank" rel="noreferrer" key={article.id}>
+            <span className="home-news-index">0{index + 1}</span>
+            <span className="home-news-copy"><strong>{article.title}</strong><small>{article.source} <i /> {displayNewsDate(article.date)}</small></span>
+            <ExternalLink size={15} />
+          </a>)}
+        </div> : <div className="home-news-empty">
+          <Newspaper size={18} />
+          <div><strong>{newsSnapshot.updatedAt ? 'Chưa có bài phù hợp với chủ đề đang chọn.' : 'Đang lấy những tin mới nhất.'}</strong><span>{newsSnapshot.updatedAt ? 'Thử chọn thêm chủ đề hoặc đổi nguồn RSS trong News.' : 'Tin mới sẽ xuất hiện tại đây khi nguồn RSS tải xong.'}</span></div>
+          <button onClick={() => onNavigate('news')}>Mở News <ArrowRight size={14} /></button>
+        </div>}
       </section>
 
       <NowPlayingHomeCard youtubeMusic={youtubeMusic} onNavigate={onNavigate} />
-
-      <section className="home-note-row">
-        <div className="home-note-copy">
-          <div className="home-section-index"><span>03</span><span>PINBOARD</span></div>
-          <h2>{savedNote ? 'A thought to return to.' : 'Leave a thought here.'}</h2>
-          {savedNote ? <p className="home-saved-note">“{savedNote}”</p> : <p>A reminder, an idea, or a line you do not want to lose.</p>}
-        </div>
-        <button className="home-note-action" onClick={onAddNote}><Plus size={15} /> {savedNote ? 'Add another note' : 'Write a quick note'}</button>
-      </section>
     </div>
   )
 }
@@ -289,15 +305,16 @@ function NowPlayingHomeCard({ youtubeMusic, onNavigate }: { youtubeMusic: YouTub
   const stateLabel = isPlaying ? 'PLAYING NOW' : track && isFresh && track.state === 'paused' ? 'PAUSED' : 'LAST DETECTED'
 
   return (
-    <section className="home-listening-surface" aria-label="YouTube Music Now Playing">
+    <section className={`home-listening-surface ${track?.imageUrl ? 'has-track-art' : ''}`} aria-label="YouTube Music Now Playing">
+      {track?.imageUrl && <div className="home-listening-backdrop" aria-hidden="true"><img src={track.imageUrl} alt="" /></div>}
       <div className="home-listening-aside">
-        <span className="home-section-index"><span>04</span><span>LISTENING</span></span>
-        <Headphones size={18} />
-        <span className="home-listening-caption">YOUR SOUNDTRACK<br />IN REAL TIME</span>
+        <span className="home-listening-kicker">DAYMARK / AUDIO</span>
+        <Headphones size={23} strokeWidth={1.5} />
+        <span className="home-listening-caption">YOUR LISTENING<br />SPACE</span>
       </div>
       <div className="home-listening-main">
         <div className="home-listening-head">
-          <span>YOUTUBE MUSIC</span>
+          <span>NOW PLAYING · YOUTUBE MUSIC</span>
           <span className={`home-listening-state ${isPlaying ? 'is-playing' : ''}`}><i />{track ? stateLabel : youtubeMusic.available ? 'BRIDGE READY' : 'NOT CONNECTED'}</span>
         </div>
         {track ? (
@@ -319,9 +336,10 @@ function NowPlayingHomeCard({ youtubeMusic, onNavigate }: { youtubeMusic: YouTub
         ) : (
           <div className="home-listening-empty">
             <div><strong>{youtubeMusic.available ? 'Ready when you are.' : 'Let the music find its way here.'}</strong><span>{youtubeMusic.available ? 'Open YouTube Music in another tab and play something.' : 'Connect the Daymark browser bridge once. Your current track will appear here automatically.'}</span></div>
-            {youtubeMusic.available ? <button className="home-refresh-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading} aria-label="Refresh listening status"><RefreshCw size={15} className={youtubeMusic.loading ? 'is-spinning' : ''} /></button> : <button className="home-setup-link" onClick={() => onNavigate('music')}>SET UP <ArrowUpRight size={13} /></button>}
+            {youtubeMusic.available ? <button className="home-refresh-button" onClick={youtubeMusic.refresh} disabled={youtubeMusic.loading} aria-label="Refresh listening status"><RefreshCw size={15} className={youtubeMusic.loading ? 'is-spinning' : ''} /></button> : <button className="home-setup-link" onClick={() => onNavigate('music')}>SET UP <ArrowRight size={13} /></button>}
           </div>
         )}
+        <div className="home-listening-foot"><span><i /> LOCAL BROWSER SYNC</span><button onClick={() => onNavigate('music')}>OPEN MUSIC SPACE <ArrowRight size={13} /></button></div>
       </div>
     </section>
   )
